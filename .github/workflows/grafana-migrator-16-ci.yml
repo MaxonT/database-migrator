@@ -1,0 +1,39 @@
+name: Backslash round trip
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  roundtrip:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: testpass
+          MARIADB_DATABASE: migrator_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: sudo apt-get update && sudo apt-get install -y sqlite3 gawk mariadb-client
+      - name: Patched exporter preserves the values
+        env:
+          MYSQL_PWD: testpass
+        run: bash test-backslashes.sh -h 127.0.0.1 -u root
+      - name: Original exporter loses backslashes
+        env:
+          MYSQL_PWD: testpass
+        run: |
+          mysql -h 127.0.0.1 -u root migrator_test -e 'DROP TABLE records'
+          git show HEAD^:sqlitedump.sh > sqlitedump.sh
+          chmod +x sqlitedump.sh
+          if bash test-backslashes.sh -h 127.0.0.1 -u root > /tmp/before.log 2>&1; then
+            echo 'Original exporter unexpectedly passed'
+            exit 1
+          fi
+          cat /tmp/before.log
+          grep -q '^[-+]72656765783A' /tmp/before.log
