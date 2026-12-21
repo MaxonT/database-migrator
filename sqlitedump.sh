@@ -11,7 +11,7 @@ done
 for t in $TABLES; do
     echo -e ".headers on"
     echo -e ".mode insert $t\nselect * from $t;"
-# sed is for adding a backslash to \t,\r,\n,\t & \" so they are properly escaped for MySQL
+# Escape every backslash so MySQL preserves it when importing string literals.
 # awk is to convert double-quotes to backticks to properly quote reserved column names for MySQL
 # TODO: add ability to add backticks for MYSQL_RESERVED_WORDS
-done | sqlite3 $DB | sed -e 's/\\[rnut"]/\\&/g' |  awk -f escape.awk
+done | sqlite3 $DB | sed -e 's/\\/\\\\/g' |  awk -f escape.awk
